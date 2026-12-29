@@ -52,8 +52,8 @@ build.bat
 版本号以仓库根目录 [`VERSION`](VERSION) 为唯一来源（`MAJOR.MINOR.PATCH`）：
 
 - `build.bat` 读取 `VERSION`，生成程序集版本 / 文件版本（三个 exe 的文件属性里都能看到）；界面标题与 `batool.exe --version` 也使用同一版本号。
-- 升级版本：修改 `VERSION` → 提交 → 打 tag（如 `v1.0.0`）并推送。
-- GitHub Actions（`.github/workflows/build.yml`）：push / PR 时自动构建并上传 `batool-install.exe` 构件（如 `batool-v1.0.0`）；推送 `v*` tag 时会校验 tag 与 `VERSION` 一致，并自动创建 Release 附上安装包。
+- 升级版本：修改 `VERSION` → 提交 → 打 tag（如 `v0.0.1`）并推送。
+- GitHub Actions（`.github/workflows/build.yml`）：push / PR 时自动构建并上传 `batool-install.exe` 构件（如 `batool-v0.0.1`）；推送 `v*` tag 时会校验 tag 与 `VERSION` 一致，并自动创建 Release 附上安装包。
 
 ## 目录结构
 
