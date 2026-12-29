@@ -1,0 +1,26 @@
+# ---- 构建产物 ----
+# build.bat 只产出 dist\install.exe；中间 payload 在 %TEMP%，不在仓库里
+dist/
+build/
+*.exe
+*.pdb
+*.obj
+*.ilk
+
+# ---- 测试与临时 ----
+.verify*/
+tmp/
+*.tmp
+*.log
+
+# ---- 工具 / IDE ----
+.box-agent/
+.vs/
+.vscode/
+*.user
+*.suo
+
+# ---- 系统 ----
+Thumbs.db
+desktop.ini
+.DS_Store

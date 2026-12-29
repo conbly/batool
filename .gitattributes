@@ -1,0 +1,11 @@
+# 文本文件统一按 LF 入库，Windows 上 checkout 由 core.autocrlf 决定
+* text=auto
+
+# 批处理必须是 CRLF，否则 cmd 解析个别语法会出问题
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 二进制
+*.ico binary
+*.png binary
+*.exe binary
