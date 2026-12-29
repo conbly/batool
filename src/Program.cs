@@ -39,6 +39,7 @@ namespace Batool
         private static int Main(string[] args)
         {
             bool noUi = false;
+            bool showVersion = false;
             string shotPath = null;
             string command = string.Empty;
             List<string> items = new List<string>();
@@ -47,6 +48,7 @@ namespace Batool
             {
                 string a = args[i];
                 if (Is(a, "--no-ui")) { noUi = true; continue; }
+                if (Is(a, "--version")) { showVersion = true; continue; }
                 if (Is(a, "--shot"))
                 {
                     if (i + 1 < args.Length) shotPath = args[++i];
@@ -59,6 +61,12 @@ namespace Batool
                 }
                 if (a.Length > 2 && a[0] == '-' && a[1] == '-') continue;
                 items.Add(a);
+            }
+
+            if (showVersion)
+            {
+                MessageBox.Show("batool " + AppVersion.Display, "batool", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return 0;
             }
 
             // 旧版注册表不带 --cmd，只有路径；识别出来给出“功能已移除”的提示

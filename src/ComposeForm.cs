@@ -35,7 +35,7 @@ namespace Batool
         {
             _shotPath = shotPath;
 
-            Text = "组成新文件夹";
+            Text = "组成新文件夹 - batool " + AppVersion.Display;
             Font = new Font("Microsoft YaHei UI", 9F);
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(700, 520);

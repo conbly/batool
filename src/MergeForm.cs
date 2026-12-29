@@ -40,7 +40,7 @@ namespace Batool
         {
             _shotPath = shotPath;
 
-            Text = "合并文件夹";
+            Text = "合并文件夹 - batool " + AppVersion.Display;
             Font = new Font("Microsoft YaHei UI", 9F);
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(760, 560);

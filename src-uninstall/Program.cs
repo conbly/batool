@@ -18,6 +18,7 @@ namespace Batool.Unsetup
             }
 
             string dir = ResolveDir();
+            string caption = "batool 卸载 " + AppVersion.Display;
 
             if (!quiet)
             {
@@ -25,9 +26,9 @@ namespace Batool.Unsetup
 
                 string target = string.IsNullOrEmpty(dir) ? "（未找到安装目录）" : dir;
                 DialogResult answer = MessageBox.Show(
-                    "将从系统中移除右键菜单「batool」（组成新文件夹 / 合并文件夹 / 解散文件夹），并删除安装目录：\r\n\r\n" + target +
+                    "将从系统中移除右键菜单「batool」（" + AppVersion.Display + "：组成新文件夹 / 合并文件夹 / 解散文件夹），并删除安装目录：\r\n\r\n" + target +
                     "\r\n\r\n确定卸载吗？",
-                    "batool 卸载",
+                    caption,
                     MessageBoxButtons.YesNo,
                     MessageBoxIcon.Warning,
                     MessageBoxDefaultButton.Button2);
@@ -50,7 +51,7 @@ namespace Batool.Unsetup
                 MessageBox.Show(
                     detail +
                     (string.IsNullOrEmpty(dir) ? string.Empty : "\r\n\r\n安装目录将自动删除：\r\n" + dir),
-                    "batool 卸载",
+                    caption,
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
             }

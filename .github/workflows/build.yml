@@ -1,0 +1,67 @@
+name: build
+
+on:
+  push:
+    branches: [ main, conbly ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content -Raw -Encoding UTF8 VERSION).Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "VERSION must be MAJOR.MINOR.PATCH, got: $version"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Check tag matches VERSION
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $expected = "v${{ steps.version.outputs.version }}"
+          if ("${{ github.ref_name }}" -ne $expected) {
+            throw "Tag ${{ github.ref_name }} does not match VERSION ($expected)"
+          }
+
+      - name: Build
+        shell: cmd
+        env:
+          CI: 'true'
+        run: build.bat
+
+      - name: Verify output
+        shell: pwsh
+        run: |
+          $exe = Get-Item -LiteralPath 'dist\batool-install.exe'
+          $fileVersion = $exe.VersionInfo.FileVersion
+          Write-Host "batool-install.exe $($exe.Length) bytes, FileVersion=$fileVersion"
+          if ($fileVersion -notlike "${{ steps.version.outputs.version }}.*") {
+            throw "FileVersion $fileVersion does not match VERSION ${{ steps.version.outputs.version }}"
+          }
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: batool-v${{ steps.version.outputs.version }}
+          path: dist/batool-install.exe
+          if-no-files-found: error
+
+      - name: Create release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/batool-install.exe
+          generate_release_notes: true

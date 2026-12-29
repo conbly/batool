@@ -307,7 +307,7 @@ namespace Batool.Setup
 
         internal SetupForm(string initialDir)
         {
-            Text = "batool 安装";
+            Text = "batool 安装 " + AppVersion.Display;
             Font = new Font("Microsoft YaHei UI", 9F);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -342,7 +342,7 @@ namespace Batool.Setup
 
             Label info = new Label();
             info.Text =
-                "安装内容：batool.exe（主程序） + uninstall.exe（卸载程序）\r\n" +
+                "安装内容：" + AppVersion.Display + " · batool.exe（主程序） + uninstall.exe（卸载程序）\r\n" +
                 "卸载方式：运行安装目录里的 uninstall.exe\r\n" +
                 "权限要求：只写当前用户，不需要管理员\r\n" +
                 "升级方式：检测到旧版本会先关闭旧程序并清理旧安装目录\r\n" +
@@ -474,7 +474,8 @@ namespace Batool.Setup
 
             MessageBox.Show(
                 this,
-                "安装完成。\r\n\r\n程序：" + Path.Combine(dir, InstallLayout.MainExeName) +
+                "安装完成。\r\n\r\n版本：" + AppVersion.Display +
+                "\r\n程序：" + Path.Combine(dir, InstallLayout.MainExeName) +
                 "\r\n卸载：" + Path.Combine(dir, InstallLayout.UninstallerName) +
                 "\r\n菜单出现位置：文件 / 文件夹（支持多选）" +
                 "\r\n菜单形态：右键 → batool 子菜单（组成新文件夹 / 合并文件夹 / 解散文件夹）" +
