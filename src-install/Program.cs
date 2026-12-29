@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Reflection;
@@ -48,30 +49,53 @@ namespace Batool.Setup
             }
 
             string error;
-            return SetupEngine.Install(dir, out error) ? 0 : 1;
+            string note;
+            return SetupEngine.Install(dir, out error, out note) ? 0 : 1;
         }
     }
 
-    /// <summary>把内嵌的两个 exe 释放到目标目录，并写入右键菜单。</summary>
+    /// <summary>
+    /// 把内嵌的两个 exe 释放到目标目录，并写入右键菜单。
+    /// 升级时会先关闭旧程序，再清理旧安装目录（只删本产品文件，保留用户文件）。
+    /// </summary>
     internal static class SetupEngine
     {
         internal const string MainResource = "batool.bin";
         internal const string UninstallResource = "uninstall.bin";
 
-        internal static bool Install(string dir, out string error)
+        internal static bool Install(string dir, out string error, out string note)
         {
             error = null;
+            note = null;
+            string stage = null;
             try
             {
+                string previous = InstallLayout.RememberedDir();
+
+                int stopped = StopRunningMain();
+                if (stopped > 0) note = "已关闭 " + stopped + " 个正在运行的旧版程序。";
+                ClearRuntimeState();
+
+                // 先把新文件解到临时目录，避免解包失败时破坏现有安装
+                stage = Path.Combine(Path.GetTempPath(), "batool-install-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(stage);
+                string stagedMain = Path.Combine(stage, InstallLayout.MainExeName);
+                string stagedUninstaller = Path.Combine(stage, InstallLayout.UninstallerName);
+                Extract(MainResource, stagedMain);
+                Extract(UninstallResource, stagedUninstaller);
+
                 string main = Path.Combine(dir, InstallLayout.MainExeName);
                 string uninstaller = Path.Combine(dir, InstallLayout.UninstallerName);
 
                 Directory.CreateDirectory(dir);
-                Extract(MainResource, main);
-                Extract(UninstallResource, uninstaller);
+                WriteFile(stagedMain, main);
+                WriteFile(stagedUninstaller, uninstaller);
 
-                InstallLayout.SaveDir(dir);
                 ShellVerbs.Write(main);
+                InstallLayout.SaveDir(dir);
+
+                string cleanup = CleanupPrevious(previous, dir);
+                if (!string.IsNullOrEmpty(cleanup)) note = JoinNotes(note, cleanup);
                 return true;
             }
             catch (IOException ex)
@@ -88,6 +112,170 @@ namespace Batool.Setup
             {
                 error = ex.Message;
                 return false;
+            }
+            finally
+            {
+                try
+                {
+                    if (stage != null && Directory.Exists(stage)) Directory.Delete(stage, true);
+                }
+                catch
+                {
+                }
+            }
+        }
+
+        /// <summary>关闭正在运行的旧版主程序（不关闭当前安装器）。</summary>
+        private static int StopRunningMain()
+        {
+            int stopped = 0;
+            Process current = Process.GetCurrentProcess();
+            string name = Path.GetFileNameWithoutExtension(InstallLayout.MainExeName);
+
+            Process[] processes;
+            try { processes = Process.GetProcessesByName(name); }
+            catch { return 0; }
+
+            for (int i = 0; i < processes.Length; i++)
+            {
+                Process p = processes[i];
+                try
+                {
+                    if (p.Id == current.Id) continue;
+                    p.Kill();
+                    p.WaitForExit(2000);
+                    stopped++;
+                }
+                catch
+                {
+                }
+                finally
+                {
+                    p.Dispose();
+                }
+            }
+            return stopped;
+        }
+
+        /// <summary>清掉旧版运行期队列，避免升级后误收到上一次未处理完的选中项。</summary>
+        private static void ClearRuntimeState()
+        {
+            try
+            {
+                string dir = Path.Combine(Path.GetTempPath(), "batool");
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
+            catch
+            {
+            }
+        }
+
+        /// <summary>
+        /// 用同目录临时文件替换目标 exe：先把新文件复制成 .new，再用 File.Replace 原子替换；
+        /// 失败时目标文件保持原样。
+        /// </summary>
+        private static void WriteFile(string source, string target)
+        {
+            string temp = target + ".new";
+            string backup = target + ".bak";
+            try
+            {
+                File.Copy(source, temp, true);
+                if (File.Exists(target))
+                {
+                    try
+                    {
+                        DeleteFileQuiet(backup);
+                        File.Replace(temp, target, backup, true);
+                    }
+                    catch (IOException)
+                    {
+                        // 个别网络盘/文件系统不支持 File.Replace，退回覆盖复制
+                        File.Copy(temp, target, true);
+                    }
+                    catch (PlatformNotSupportedException)
+                    {
+                        File.Copy(temp, target, true);
+                    }
+                }
+                else
+                {
+                    File.Move(temp, target);
+                }
+            }
+            finally
+            {
+                DeleteFileQuiet(temp);
+                DeleteFileQuiet(backup);
+            }
+        }
+
+        /// <summary>删除旧安装目录里的本产品 exe；目录为空时一并删掉。</summary>
+        private static string CleanupPrevious(string previous, string newDir)
+        {
+            if (string.IsNullOrEmpty(previous)) return null;
+
+            string oldDir;
+            try { oldDir = InstallLayout.NormalizePath(previous); }
+            catch { return null; }
+
+            if (SamePath(oldDir, newDir)) return null;
+            if (InstallLayout.IsDriveRoot(oldDir)) return null;
+            if (!string.Equals(Path.GetFileName(oldDir), InstallLayout.ProductFolderName, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+            if (!Directory.Exists(oldDir)) return null;
+
+            try
+            {
+                string main = Path.Combine(oldDir, InstallLayout.MainExeName);
+                string uninstaller = Path.Combine(oldDir, InstallLayout.UninstallerName);
+                if (File.Exists(main)) File.Delete(main);
+                if (File.Exists(uninstaller)) File.Delete(uninstaller);
+
+                if (Directory.GetFileSystemEntries(oldDir).Length == 0)
+                {
+                    Directory.Delete(oldDir);
+                    return "已清理旧版本目录：" + oldDir;
+                }
+                return "旧版本目录里还有其他文件，已保留：" + oldDir;
+            }
+            catch (Exception ex)
+            {
+                return "旧版本目录未能完全清理：" + oldDir + "（" + ex.Message + "）";
+            }
+        }
+
+        private static bool SamePath(string a, string b)
+        {
+            try
+            {
+                string x = Path.GetFullPath(a).TrimEnd('\\');
+                string y = Path.GetFullPath(b).TrimEnd('\\');
+                return string.Equals(x, y, StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static string JoinNotes(string a, string b)
+        {
+            if (string.IsNullOrEmpty(a)) return b;
+            if (string.IsNullOrEmpty(b)) return a;
+            return a + "\r\n" + b;
+        }
+
+        private static void DeleteFileQuiet(string path)
+        {
+            try
+            {
+                if (File.Exists(path)) File.Delete(path);
+            }
+            catch
+            {
             }
         }
 
@@ -157,8 +345,10 @@ namespace Batool.Setup
                 "安装内容：batool.exe（主程序） + uninstall.exe（卸载程序）\r\n" +
                 "卸载方式：运行安装目录里的 uninstall.exe\r\n" +
                 "权限要求：只写当前用户，不需要管理员\r\n" +
+                "升级方式：检测到旧版本会先关闭旧程序并清理旧安装目录\r\n" +
+                "菜单形态：右键 → batool → 组成新文件夹 / 合并文件夹 / 解散文件夹\r\n" +
                 "Windows 11：菜单在右键的「显示更多选项」中";
-            info.SetBounds(18, 104, 580, 100);
+            info.SetBounds(18, 104, 580, 128);
             info.ForeColor = SystemColors.GrayText;
 
             Button yes = new Button();
@@ -269,10 +459,11 @@ namespace Batool.Setup
             }
 
             string error;
+            string note;
             bool ok;
             Cursor previous = Cursor;
             Cursor = Cursors.WaitCursor;
-            try { ok = SetupEngine.Install(dir, out error); }
+            try { ok = SetupEngine.Install(dir, out error, out note); }
             finally { Cursor = previous; }
 
             if (!ok)
@@ -285,7 +476,9 @@ namespace Batool.Setup
                 this,
                 "安装完成。\r\n\r\n程序：" + Path.Combine(dir, InstallLayout.MainExeName) +
                 "\r\n卸载：" + Path.Combine(dir, InstallLayout.UninstallerName) +
-                "\r\n菜单出现位置：文件 / 文件夹 / 文件夹空白处 / 驱动器根" +
+                "\r\n菜单出现位置：文件 / 文件夹（支持多选）" +
+                "\r\n菜单形态：右键 → batool 子菜单（组成新文件夹 / 合并文件夹 / 解散文件夹）" +
+                (string.IsNullOrEmpty(note) ? string.Empty : "\r\n\r\n" + note) +
                 OldVersionNote() +
                 "\r\n\r\nWindows 11 请在右键菜单的「显示更多选项」中查看。",
                 "batool 安装",

@@ -25,7 +25,7 @@ namespace Batool.Unsetup
 
                 string target = string.IsNullOrEmpty(dir) ? "（未找到安装目录）" : dir;
                 DialogResult answer = MessageBox.Show(
-                    "将从系统中移除右键菜单「列出选中项」，并删除安装目录：\r\n\r\n" + target +
+                    "将从系统中移除右键菜单「batool」（组成新文件夹 / 合并文件夹 / 解散文件夹），并删除安装目录：\r\n\r\n" + target +
                     "\r\n\r\n确定卸载吗？",
                     "batool 卸载",
                     MessageBoxButtons.YesNo,
@@ -42,12 +42,9 @@ namespace Batool.Unsetup
             if (!quiet)
             {
                 string detail = removed > 0
-                    ? "已移除 " + removed + " 个右键菜单注册项：\r\n" +
-                      "  · 文件上（*）\r\n" +
-                      "  · 文件夹上（Directory）\r\n" +
-                      "  · 文件夹空白处（Directory\\Background）\r\n" +
-                      "  · 驱动器根（Drive）\r\n\r\n" +
-                      "平时在菜单里只会看到一条「列出选中项」，这是四类对象各自的注册位置。"
+                    ? "已移除 " + removed + " 个右键菜单注册项（文件 / 文件夹 右键菜单）。\r\n\r\n" +
+                      "菜单以 batool 子菜单出现：组成新文件夹 / 合并文件夹 / 解散文件夹。\r\n" +
+                      "旧版留在文件夹空白处、驱动器根的菜单项也已一并清理。"
                     : "右键菜单里没有找到 batool 的注册项，可能已被手动清理。";
 
                 MessageBox.Show(

@@ -1,5 +1,5 @@
 # ---- 构建产物 ----
-# build.bat 只产出 dist\install.exe；中间 payload 在 %TEMP%，不在仓库里
+# build.bat 只产出 dist\batool-install.exe；中间 payload 在 %TEMP%，不在仓库里
 dist/
 build/
 *.exe
